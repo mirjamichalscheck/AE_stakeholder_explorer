@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agroecology Stakeholder Explorer</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f0f4f0; min-height: 100vh; }
+
+/* ── LANDING VIEW ── */
+#landing { display: flex; flex-direction: column; align-items: center; padding: 32px 20px 48px; min-height: 100vh; }
+#landing h1 { font-size: 22px; font-weight: 700; color: #1a4d22; text-align: center; margin-bottom: 6px; }
+#landing .subtitle { font-size: 13px; color: #555; text-align: center; max-width: 560px; margin-bottom: 32px; line-height: 1.5; }
+
+.landscape { position: relative; width: 100%; max-width: 680px; height: 520px; }
+.landscape svg { width: 100%; height: 100%; }
+
+/* Zone labels */
+.zone-vc  { fill: #1A6EA8; opacity: 0.12; }
+.zone-ee  { fill: #6b6b6b; opacity: 0.12; }
+.zone-vc-label { fill: #1A6EA8; font-size: 13px; font-weight: 700; font-family: inherit; }
+.zone-ee-label { fill: #555; font-size: 13px; font-weight: 700; font-family: inherit; }
+
+/* Stakeholder circles */
+.node { cursor: pointer; transition: all 0.2s; }
+.node circle { transition: all 0.2s; }
+.node:hover circle { filter: brightness(0.88); }
+.node-vc circle { fill: #1A6EA8; }
+.node-ee circle { fill: #7a7a8a; }
+.node-center circle { fill: #2D7A3A; }
+.node text { fill: white; font-size: 11px; font-weight: 600; text-anchor: middle; dominant-baseline: middle; pointer-events: none; font-family: inherit; }
+.node-center text { font-size: 9px; font-weight: 700; fill: white; }
+.node-center .big { font-size: 15px; font-weight: 800; }
+
+.connector { stroke: #ccc; stroke-width: 1.5; fill: none; }
+
+/* ── DETAIL VIEW ── */
+#detail { display: none; flex-direction: column; min-height: 100vh; }
+.detail-header { background: #1a4d22; color: white; padding: 18px 20px 14px; position: sticky; top: 0; z-index: 10; }
+.detail-header-top { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.back-btn { background: rgba(255,255,255,0.2); border: none; color: white; padding: 6px 14px; border-radius: 20px; font-size: 13px; cursor: pointer; font-family: inherit; }
+.back-btn:hover { background: rgba(255,255,255,0.35); }
+.detail-title { font-size: 20px; font-weight: 700; }
+.detail-badge { display: inline-block; font-size: 10px; padding: 2px 8px; border-radius: 10px; font-weight: 600; }
+.badge-vc { background: #D6E8F5; color: #1A6EA8; }
+.badge-ee { background: #e8e8f0; color: #555; }
+
+/* Tab nav */
+.tab-nav { display: flex; gap: 4px; padding: 0 20px; background: #1a4d22; padding-bottom: 0; overflow-x: auto; }
+.tab-btn { background: rgba(255,255,255,0.15); border: none; color: rgba(255,255,255,0.75); padding: 8px 14px; border-radius: 8px 8px 0 0; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; font-family: inherit; transition: all 0.15s; }
+.tab-btn.active { background: #f0f4f0; color: #1a4d22; }
+.tab-btn:hover:not(.active) { background: rgba(255,255,255,0.25); color: white; }
+
+/* Content panels */
+.detail-body { flex: 1; padding: 20px; background: #f0f4f0; }
+.tab-panel { display: none; animation: fadeIn 0.2s; }
+.tab-panel.active { display: block; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+.content-card { background: white; border-radius: 10px; padding: 18px; margin-bottom: 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.07); }
+.content-card h3 { font-size: 13px; font-weight: 700; color: #1a4d22; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.5px; }
+.content-card p { font-size: 13px; line-height: 1.6; color: #333; }
+.content-card ul { padding-left: 18px; }
+.content-card ul li { font-size: 13px; line-height: 1.65; color: #333; margin-bottom: 5px; }
+.ae-tag { display: inline-block; background: #EAF6EC; color: #2D7A3A; font-size: 10px; padding: 2px 7px; border-radius: 10px; margin: 2px; font-style: italic; }
+
+/* Submit button */
+.submit-card { background: linear-gradient(135deg, #EAF6EC, #D6E8F5); border-radius: 10px; padding: 16px 18px; margin-top: 8px; border: 1.5px dashed #2D7A3A; }
+.submit-card p { font-size: 12px; color: #444; margin-bottom: 10px; line-height: 1.5; }
+.submit-btn { display: inline-flex; align-items: center; gap: 6px; background: #2D7A3A; color: white; border: none; padding: 9px 18px; border-radius: 20px; font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; text-decoration: none; transition: background 0.15s; }
+.submit-btn:hover { background: #1a4d22; }
+.submit-btn svg { width: 14px; height: 14px; }
+</style>
+</head>
+<body>
+
+<!-- ══════════════ LANDING ══════════════ -->
+<div id="landing">
+  <h1>Who is part of the Agroecological Transition?</h1>
+  <p class="subtitle">Select any stakeholder group to explore the roles, challenges and entry points for engaging into pathways for agroecological transition</p>
+
+  <div class="landscape">
+    <svg viewBox="0 0 760 560" xmlns="http://www.w3.org/2000/svg">
+
+      <!-- ── ZONE BACKGROUNDS ── -->
+      <!-- EE background: left/bottom — full background -->
+      <rect x="0" y="0" width="760" height="560" fill="#d8d8e0" opacity="0.35"/>
+      <!-- VC background: right half — overlay on top -->
+      <polygon fill="#1A6EA8" opacity="0.15" points="380,0 760,0 760,560 380,560"/>
+      <!-- Subtle diagonal dividing line -->
+      <line x1="380" y1="0" x2="380" y2="560" stroke="white" stroke-width="2.5" opacity="0.6"/>
+
+      <!-- Zone labels — horizontal, clean -->
+      <text x="120" y="38" fill="#666" font-size="14" font-weight="700"
+            text-anchor="middle" font-family="inherit" opacity="0.9">Enabling environment</text>
+      <text x="600" y="38" fill="#1A6EA8" font-size="14" font-weight="700"
+            text-anchor="middle" font-family="inherit" opacity="0.9">Value chain</text>
+
+      <!-- ── CONNECTORS ── -->
+      <line stroke="#ccc" stroke-width="1.5" x1="380" y1="275" x2="443" y2="80"/>
+      <line stroke="#ccc" stroke-width="1.5" x1="380" y1="275" x2="546" y2="155"/>
+      <line stroke="#ccc" stroke-width="1.5" x1="380" y1="275" x2="585" y2="275"/>
+      <line stroke="#ccc" stroke-width="1.5" x1="380" y1="275" x2="546" y2="395"/>
+      <line stroke="#ccc" stroke-width="1.5" x1="380" y1="275" x2="443" y2="470"/>
+      <line stroke="#ccc" stroke-width="1.5" x1="380" y1="275" x2="317" y2="80"/>
+      <line stroke="#ccc" stroke-width="1.5" x1="380" y1="275" x2="214" y2="155"/>
+      <line stroke="#ccc" stroke-width="1.5" x1="380" y1="275" x2="175" y2="275"/>
+      <line stroke="#ccc" stroke-width="1.5" x1="380" y1="275" x2="214" y2="395"/>
+      <line stroke="#ccc" stroke-width="1.5" x1="380" y1="275" x2="317" y2="470"/>
+
+      <!-- ── CENTRE ── -->
+      <circle cx="380" cy="275" r="80" fill="#2D7A3A"/>
+      <text x="380" y="275" fill="white" font-size="22" font-weight="800"
+            text-anchor="middle" dominant-baseline="middle" font-family="inherit">Agroecology</text>
+
+      <!-- ── NODES ── -->
+      <g style="cursor:pointer" onclick="openDetail('farmers')">
+        <circle cx="443" cy="80" r="46" fill="#1A6EA8"/>
+        <text x="443" y="80.0" fill="white" font-size="11.5" font-weight="700" text-anchor="middle" dominant-baseline="middle" font-family="inherit">Farmers</text>
+
+      </g>
+      <g style="cursor:pointer" onclick="openDetail('processors')">
+        <circle cx="546" cy="155" r="46" fill="#1A6EA8"/>
+        <text x="546" y="155.0" fill="white" font-size="11.5" font-weight="700" text-anchor="middle" dominant-baseline="middle" font-family="inherit">Processors</text>
+
+      </g>
+      <g style="cursor:pointer" onclick="openDetail('retailers')">
+        <circle cx="585" cy="275" r="46" fill="#1A6EA8"/>
+        <text x="585" y="275.0" fill="white" font-size="11.5" font-weight="700" text-anchor="middle" dominant-baseline="middle" font-family="inherit">Vendors</text>
+
+      </g>
+      <g style="cursor:pointer" onclick="openDetail('consumers')">
+        <circle cx="546" cy="395" r="46" fill="#1A6EA8"/>
+        <text x="546" y="395.0" fill="white" font-size="11.5" font-weight="700" text-anchor="middle" dominant-baseline="middle" font-family="inherit">Consumers</text>
+
+      </g>
+      <g style="cursor:pointer" onclick="openDetail('input_providers')">
+        <circle cx="443" cy="470" r="46" fill="#1A6EA8"/>
+        <text x="443" y="463.0" fill="white" font-size="11.5" font-weight="700" text-anchor="middle" dominant-baseline="middle" font-family="inherit">Input</text>
+<text x="443" y="477.0" fill="white" font-size="11.5" font-weight="700" text-anchor="middle" dominant-baseline="middle" font-family="inherit">providers</text>
+
+      </g>
+      <g style="cursor:pointer" onclick="openDetail('policy_makers')">
+        <circle cx="317" cy="80" r="46" fill="#7a7a8e"/>
+        <text x="317" y="73.0" fill="white" font-size="11.5" font-weight="700" text-anchor="middle" dominant-baseline="middle" font-family="inherit">Policy</text>
+<text x="317" y="87.0" fill="white" font-size="11.5" font-weight="700" text-anchor="middle" dominant-baseline="middle" font-family="inherit">makers</text>
+
+      </g>
+      <g style="cursor:pointer" onclick="openDetail('ngo')">
+        <circle cx="214" cy="155" r="46" fill="#7a7a8e"/>
+        <text x="214" y="141.0" fill="white" font-size="11.5" font-weight="700" text-anchor="middle" dominant-baseline="middle" font-family="inherit">NGO /</text>
+<text x="214" y="155.0" fill="white" font-size="11.5" font-weight="700" text-anchor="middle" dominant-baseline="middle" font-family="inherit">Multi-</text>
+<text x="214" y="169.0" fill="white" font-size="11.5" font-weight="700" text-anchor="middle" dominant-baseline="middle" font-family="inherit">lateral staff</text>
+
+      </g>
+      <g style="cursor:pointer" onclick="openDetail('extension')">
+        <circle cx="175" cy="275" r="46" fill="#7a7a8e"/>
+        <text x="175" y="261.0" fill="white" font-size="11.5" font-weight="700" text-anchor="middle" dominant-baseline="middle" font-family="inherit">Extension</text>
+<text x="175" y="275.0" fill="white" font-size="11.5" font-weight="700" text-anchor="middle" dominant-baseline="middle" font-family="inherit">agents,</text>
+<text x="175" y="289.0" fill="white" font-size="11.5" font-weight="700" text-anchor="middle" dominant-baseline="middle" font-family="inherit">teachers</text>
+
+      </g>
+      <g style="cursor:pointer" onclick="openDetail('researchers')">
+        <circle cx="214" cy="395" r="46" fill="#7a7a8e"/>
+        <text x="214" y="395.0" fill="white" font-size="11.5" font-weight="700" text-anchor="middle" dominant-baseline="middle" font-family="inherit">Researchers</text>
+
+      </g>
+      <g style="cursor:pointer" onclick="openDetail('financial')">
+        <circle cx="317" cy="470" r="46" fill="#7a7a8e"/>
+        <text x="317" y="463.0" fill="white" font-size="11.5" font-weight="700" text-anchor="middle" dominant-baseline="middle" font-family="inherit">Financial</text>
+<text x="317" y="477.0" fill="white" font-size="11.5" font-weight="700" text-anchor="middle" dominant-baseline="middle" font-family="inherit">agents</text>
+
+      </g>
+
+      <!-- Hint -->
+      <text x="380" y="544" text-anchor="middle" font-size="11"
+            fill="#999" font-family="inherit">Select any stakeholder group to explore their role in the agroecological transition</text>
+    </svg>
+  </div>
+</div>
+
+<!-- ══════════════ DETAIL VIEW ══════════════ -->
+<div id="detail">
+  <div class="detail-header">
+    <div class="detail-header-top">
+      <button class="back-btn" onclick="goBack()">← Back</button>
+      <div>
+        <div class="detail-title" id="detail-title"></div>
+        <span class="detail-badge" id="detail-badge"></span>
+      </div>
+    </div>
+    <div class="tab-nav">
+      <button class="tab-btn active" onclick="showTab('description')">👤 Who are we?</button>
+      <button class="tab-btn" onclick="showTab('ideal_role')">🌱 Ideal Role</button>
+      <button class="tab-btn" onclick="showTab('challenges')">⚠️ Challenges</button>
+      <button class="tab-btn" onclick="showTab('entry_points')">🚀 Entry Points</button>
+    </div>
+  </div>
+  <div class="detail-body">
+    <div class="tab-panel active" id="panel-description"></div>
+    <div class="tab-panel" id="panel-ideal_role"></div>
+    <div class="tab-panel" id="panel-challenges"></div>
+    <div class="tab-panel" id="panel-entry_points"></div>
+  </div>
+</div>
+
+<script>
+// ── GOOGLE FORMS LINKS (replace with your actual URLs) ──
+const SURVEY_FORM = "https://forms.gle/DMPAXg7RniSquYf47";
+
+
+// ── STAKEHOLDER DATA ──
+const data = {
+
+  input_providers: {
+    title: "Input providers",
+    badge: "Value chain",
+    badgeClass: "badge-vc",
+    description: `Input providers produce, sell, deliver and advise on inputs to farmers and/or processors. Inputs include fertilizers, seeds, plant protection products, tools, equipment, farm materials, packaging materials, as well as water or energy solutions. They are highly influential on what inputs are available to other value chain actors.`,
+    ideal_role: [
+      "Provide diverse, affordable, easily applicable and ecofriendly inputs that are locally sourced <span class='ae-tag'>diversity</span> <span class='ae-tag'>efficiency</span> <span class='ae-tag'>recycling</span>",
+      "Provide transparent information on material sources, composition and potential environmental hazards <span class='ae-tag'>co-creation of knowledge</span> <span class='ae-tag'>responsible governance</span>",
+      "Listen to customer feedback and provide inclusive, impartial agronomic advice that fits local cultural and agro-ecosystems, especially for women and youth <span class='ae-tag'>synergies</span> <span class='ae-tag'>resilience</span>",
+      "Engage in agroecology <em>as a science</em> (enriching evidence on inputs), <em>as a practice</em> (provide sustainable inputs), and <em>as a movement</em> (collaborate across the value chain to increase demand for AE inputs)"
+    ],
+    challenges: [
+      "Not aware of AE or AE inputs; or aware but lacking knowledge of where to obtain them or how to advise farmers",
+      "Time constraints for learning about AE and for providing nuanced explanations on novel AE inputs",
+      "Space constraints: small-scale providers face difficulty storing and delivering bulky organic products like compost",
+      "Greater quality fluctuations in AE inputs: more time and costs for quality assurance; reliable independent quality control often unavailable",
+      "Financial barriers: cannot afford to stock everything; specializing in AE inputs limits business in the short term",
+      "Lower demand: AE products perceived as too expensive; some farmers distrust self-made or lesser-known products",
+      "Market disincentives: incentive to continue selling conventional products and to reinforce the 'more the better' narrative",
+      "Policy disincentives: subsidies drive sales of conventional inputs, guaranteeing demand and margins",
+      "Philosophical barrier: agroecology may be seen as opposing technical, market-led innovation"
+    ],
+    entry_points: {
+      self: [
+        "Use the TAPE tool to better understand AE principles and how to support farmers in the AE transition",
+        "Provide in-person advice and training on AE inputs to farmers",
+        "Develop and share communication materials (flyers, videos) on AE inputs for efficient client outreach",
+        "Share success stories: sensitize and train farmers on good organic input use, develop champions in farming communities",
+        "Make AE inputs more available and affordable through last-mile distribution models",
+        "Specialize and stand out: offer niche products (e.g. rare cover crop seeds) to strengthen portfolio",
+        "Integrated business models: even if not offering AE inputs, refer to specialized AE providers and negotiate a commission",
+        "Smart logistics: joint, lean and digital solutions to make purchasing, storage and delivery more efficient"
+      ],
+      others: [
+        "Awareness campaigns showing the whole-societal importance of AE and AE inputs as an income opportunity",
+        "Develop training modules for input providers (Researchers/Governments/NGOs)",
+        "Policy incentives: subsidize and promote AE inputs to stimulate demand",
+        "Financial products to de-risk input providers' additional costs in taking up AE product lines"
+      ]
+    }
+  },
+
+  farmers: {
+    title: "Farmers",
+    badge: "Value chain",
+    badgeClass: "badge-vc",
+    description: `Farmers grow crops or rear livestock. They are the stewards of the land, manage inputs and pests, coordinate production, sell produce and link to extension agents, retailers and consumers. Farmers are key knowledge holders, educators and movement makers in farm and food systems.`,
+    ideal_role: [
+      "Grow diverse crops and rear diverse livestock; maintain diverse on- and off-farm income sources <span class='ae-tag'>diversity</span>",
+      "Maintain stable income and production through resilient, community-supported systems <span class='ae-tag'>resilience</span>",
+      "Build integrated crop-livestock farm systems; use local inputs and engage in direct sales <span class='ae-tag'>synergies</span> <span class='ae-tag'>circular economy</span>",
+      "Optimize on-farm nutrient recycling and minimize use of non-biodegradable materials <span class='ae-tag'>efficiency</span> <span class='ae-tag'>recycling</span>",
+      "Experiment, learn from and share knowledge with other stakeholders <span class='ae-tag'>co-creation of knowledge</span>",
+      "Empower women and youth to participate in and benefit from agricultural production <span class='ae-tag'>human and social values</span>",
+      "Engage actively in governance to secure access to land and water <span class='ae-tag'>responsible governance</span>"
+    ],
+    challenges: [
+      "Lack of awareness on AE practices, their costs and benefits",
+      "Lack of knowledge to implement AE practices (training, time, risks)",
+      "Marginalization by more commercially oriented conventional farmers",
+      "Inaccessible extension services; moving to low-pesticide practices is difficult without support",
+      "Few farmer–researcher collaborations, and those that exist often give farmers weak roles",
+      "Complexity of information on AE practices; integrative practices require sophisticated ecological understanding",
+      "Possibly higher costs without price premiums; AE often has higher marketing and commercialization expenses",
+      "No access to cash or credit for some farmers to uptake AE practices",
+      "Skewed knowledge systems: education, extension and political narratives favor conventional agriculture",
+      "Distorted incentives: NGOs and private sector may give away conventional inputs at no cost",
+      "High labour demands of AE practices, especially in regions with aging or scarce agricultural labor",
+      "Inertia of existing logistics: shifting to community-driven approaches requires re-thinking commercial embeddedness"
+    ],
+    entry_points: {
+      self: [
+        "Farmer-to-farmer knowledge exchanges — these have a multiplier effect",
+        "Trial and error and sharing results openly with other farmers",
+        "Farmer-to-farmer hands-on demonstrations: seeing results first-hand inspires others",
+        "Farmer-to-farmer resource exchanges: organize and participate in seed-sharing fairs",
+        "Use TAPE tool for systematic evaluation and identification of AE production opportunities",
+        "Incorporate AE practices that help bring costs down by replacing external inputs",
+        "Direct sales to consumers through subscription models",
+        "Organize in farmer groups (e.g. Farmer-Based Organizations, Communities of Practice) for joint learning, mutual support and political influence",
+        "Strengthen community and social solidarity"
+      ],
+      others: [
+        "Support farmer-led experimentation, knowledge exchanges and group formation (Researchers/Extension agents)",
+        "Field days to showcase AE research findings and honor farmers' work",
+        "Provide easily accessible knowledge resources for farmer decision-making",
+        "Improve availability of AE-focused extension services",
+        "Foster collaborative and equitable knowledge development (not instrumentalizing farmers)"
+      ]
+    }
+  },
+
+  processors: {
+    title: "Processors",
+    badge: "Value chain",
+    badgeClass: "badge-vc",
+    description: `Processors are individuals or small, medium or large enterprises (informal or formal) that transform, sort or package produce, improving taste, shelf life and/or digestibility. They obtain products from farmers to process and/or package/label them.`,
+    ideal_role: [
+      "Connect to farmers, retailers and consumers through transparency and traceability of diverse, nutritious, culturally significant products <span class='ae-tag'>co-creation of knowledge</span> <span class='ae-tag'>diversity</span>",
+      "Use predominantly local products and sustainable packaging, produced circularly <span class='ae-tag'>circular economy</span> <span class='ae-tag'>efficiency</span>",
+      "Make agroecological products and their values/advantages visible <span class='ae-tag'>human and social values</span>",
+      "Be flexible with delivery time and product quality, allowing farmers to sell most of their produce <span class='ae-tag'>resilience</span>",
+      "Recycle by-products and return them to farms to promote soil fertility or bioenergy production <span class='ae-tag'>synergies</span> <span class='ae-tag'>recycling</span>"
+    ],
+    challenges: [
+      "Difficulties in reliably sourcing AE produced products",
+      "Little insight or knowledge on production systems and their social and environmental performance",
+      "Difficulty communicating the environmental and social benefits of AE products to justify price premiums",
+      "Inertia of existing commercial system: large processors have lucrative deals with supermarkets",
+      "Variability in procured product quality implies higher processing attention (machine settings, etc.)",
+      "Consumer or industry price pressure forces sourcing at cheapest price",
+      "Low concern for environmental footprint of products"
+    ],
+    entry_points: {
+      self: [
+        "Connect to farmers and consumers in their geographic area to foster transparency and trust",
+        "Inquire about tangible quality differences between AE and non-AE products using TAPE",
+        "Experience and communicate quality differences (taste, durability); market these and ask for a price premium passed on to farmers",
+        "Create awareness among retailers and consumers of the value of AE produce",
+        "Preserve nutritional value through appropriate processing techniques",
+        "Recycle by-products",
+        "Strengthen linkages between producers, processors and consumers"
+      ],
+      others: [
+        "Trainings on assessing and communicating environmental and social benefits of AE products (NGOs/Extension agents/Researchers)",
+        "Informing consumers about the benefits of agroecological farming methods to manage price/quality expectations"
+      ]
+    }
+  },
+
+  retailers: {
+    title: "Retailers / Vendors",
+    badge: "Value chain",
+    badgeClass: "badge-vc",
+    description: `Small, medium or large enterprises (informal or formal) who buy products from farmers, intermediaries or processors and sell them to consumers. The purchasing decisions of retailers/vendors influence the supply chain, supporting or hindering sustainability outcomes.`,
+    ideal_role: [
+      "Offer agroecologically and locally produced, diverse, culturally significant products <span class='ae-tag'>diversity</span> <span class='ae-tag'>culture and food traditions</span>",
+      "Source directly from farmers or from agroecologically engaged processors <span class='ae-tag'>circular and solidarity economy</span>",
+      "Be flexible with delivery time and product quality to allow farmers to sell most of their produce <span class='ae-tag'>resilience</span>",
+      "Minimize food waste through efficient distribution and recycling channels <span class='ae-tag'>efficiency</span> <span class='ae-tag'>recycling</span>",
+      "Make environmental impacts of different products visible to consumers <span class='ae-tag'>co-creation of knowledge</span>",
+      "Accept lower margins to offer AE products at competitive pricing; build trust with producers and consumers <span class='ae-tag'>circular economy</span>"
+    ],
+    challenges: [
+      "Disconnected from local producers",
+      "Low transparency and traceability of products and production methods",
+      "Difficulty communicating environmental and social benefits to justify a price premium",
+      "Pressure to offer standardized, aesthetically optimized produce year-round, often internationally sourced",
+      "Lack of mandatory minimum social and environmental standards for produce",
+      "Priority on consistent quality and price over sustainability considerations"
+    ],
+    entry_points: {
+      self: [
+        "Use TAPE to understand which suppliers are more or less agroecological",
+        "Strengthen direct linkages with producers, processors and consumers",
+        "Participate in sustainability initiatives including certifications",
+        "Effective promotion of agroecology through marketing strategies and AE market channels",
+        "Set up collaborative supermarkets",
+        "Invest in solar-powered cold storage or transportation"
+      ],
+      others: [
+        "Trainings on assessing and communicating AE benefits (NGOs/Extension agents/Researchers)",
+        "Prioritize AE products in public procurement to send strong market signals (Government)",
+        "Target behavior change interventions to retailers in global supply chains"
+      ]
+    }
+  },
+
+  consumers: {
+    title: "Consumers",
+    badge: "Value chain",
+    badgeClass: "badge-vc",
+    description: `Rural or urban individuals, households or commercial consumers (hotels, conference venues etc.) with demand for agricultural products. They purchase and consume raw or processed products and endorse particular producers, products or brands. Consumers drive demand and thus production.`,
+    ideal_role: [
+      "Care about the environmental footprint and social impact of food purchases; willing to pay a price premium for locally produced, fair-trade, healthy, seasonal food <span class='ae-tag'>circular economy</span> <span class='ae-tag'>responsible governance</span>",
+      "Well-informed about production practices and sustainability outcomes",
+      "Purchase 'non-standard looking produce' to prevent food waste <span class='ae-tag'>diversity</span> <span class='ae-tag'>efficiency</span>",
+      "Purchase directly from farmers or AE-conscious processors and retailers <span class='ae-tag'>human and social values</span>",
+      "Appreciate traditional foods and food rituals <span class='ae-tag'>culture and food traditions</span>",
+      "Compost organic waste and minimize food waste <span class='ae-tag'>recycling</span> <span class='ae-tag'>synergies</span>"
+    ],
+    challenges: [
+      "Unaware of the added value of AE products or the benefits of diversity in food products",
+      "Spatial distance between consumers and producers — especially urban consumers are disconnected from rural producers",
+      "Unclear origin and benefits (environmental and social) of agroecologically produced food",
+      "AE products difficult to distinguish from non-AE; agroecology sometimes co-opted to promote sustainable intensification",
+      "Confusion about the multitude of labels and what they mean",
+      "Lack of knowledge used as an excuse for buying the cheapest option",
+      "Lack of personal relations to farming/farmers — no social pressure to favour sustainable products",
+      "Financial and time constraints for participating in direct markets"
+    ],
+    entry_points: {
+      self: [
+        "Buy from farmers markets",
+        "Get informed on the environmental and social performance of food choices",
+        "Pay a price premium for locally produced, fair-trade, healthy, seasonal, nutritious food",
+        "Recycle organic waste as an input for farming"
+      ],
+      others: [
+        "Raise awareness on benefits of consumption of AE products (NGOs/Governments/Researchers)",
+        "Transparent labelling and third-party validation of AE products",
+        "Foster closer producer-consumer relations (NGOs/Retailers/Policy makers)",
+        "Policies for price-level security and subsidy programmes to make AE products more price competitive"
+      ]
+    }
+  },
+
+  policy_makers: {
+    title: "Policy makers",
+    badge: "Enabling environment",
+    badgeClass: "badge-ee",
+    description: `Politicians, ministers and administrative staff involved in policy making and implementation. Policy makers shape the enabling environment for other actors (farmers, processors, retailers, consumers, researchers, extension agents, teachers etc.) to implement, research or endorse certain agricultural practices.`,
+    ideal_role: [
+      "Visit and engage in discussions with all value chain and enabling actors to understand their bottlenecks and needs for the AE transition",
+      "See the larger picture and the need for more sustainable food systems, knowing that investment costs will save costs later",
+      "Empower AE actors through favorable policies, guidelines, master plans and strategies with dedicated AE budgets <span class='ae-tag'>responsible governance</span>",
+      "Allocate targets for inclusiveness e.g. for the involvement of women and youth in policy formulation",
+      "Contribute to clear, committed and coherent policies at all levels towards the AE transition <span class='ae-tag'>co-creation of knowledge</span>"
+    ],
+    challenges: [
+      "Lack of awareness on AE practices and their societal impacts",
+      "Lack of experience and practical examples",
+      "Lack of direct electoral utility: unclear whether promoting AE translates to more votes",
+      "Lack of evidence on costs and benefits of AE transition at local, national or regional scale",
+      "Complexity of governing the AE transformation process",
+      "Government support strongly geared towards large-scale conventional agriculture; strong conventional farming lobby",
+      "Tendency to favor incremental over transformational change",
+      "Difficulty in monitoring and evaluation of AE outcomes at scale"
+    ],
+    entry_points: {
+      self: [
+        "Visit and talk to stakeholders to gain first-hand experience on barriers and opportunities",
+        "Visit 'local lighthouses' where AE transition has happened to learn what is possible, realistic and what the costs and benefits are",
+        "Use TAPE to understand what producers are more or less agroecological",
+        "Bring stakeholders together and encourage farmer-to-farmer exchanges",
+        "Fund infrastructure and research contributing to the AE transition",
+        "Build leadership capacity of communities (input providers, farmers, processors, local extension agents)",
+        "Make extension services more efficient and effective; upskill extension services",
+        "Adopt a political stance that values products produced by small agroecological farmers",
+        "Contribute to an enabling policy environment including financial support for investments into AE transition",
+        "Support recovery and strengthening of local seed systems",
+        "Work towards coherent, non-contradictory policies",
+        "Publicly honor and promote AE farmers and their practices",
+        "Take up research findings into policy action",
+        "Establish responsible and inclusive governance mechanisms at different scales"
+      ],
+      others: [
+        "Share evidence and policy briefs from AE research to support evidence-based policy (Researchers)",
+        "Offer experiences of AE through serious games and other tools (Researchers)",
+        "Provide network and link to value chain actors (NGOs/Researchers)"
+      ]
+    }
+  },
+
+  ngo: {
+    title: "NGO / Multilateral staff",
+    badge: "Enabling environment",
+    badgeClass: "badge-ee",
+    description: `Staff working for NGOs or multilaterals engage in coordination and outreach activities as part of international, regional, national or local initiatives that care for environmental or social causes. NGOs are typically financed through donations or non-profit social entrepreneurship. They often play a key role in promoting AE among farmers and communities.`,
+    ideal_role: [
+      "Provide practical information and services (connecting actors, trainings) at no or low cost <span class='ae-tag'>co-creation of knowledge</span>",
+      "Step in when governments lack funding or commitment to matters of livelihoods, justice or sustainability <span class='ae-tag'>human and social values</span>",
+      "Offer things that communities or social movements are unable to access on their own <span class='ae-tag'>responsible governance</span>"
+    ],
+    challenges: [
+      "Lack of awareness about AE among NGO staff",
+      "Lack of knowledge and communication materials on environmental and social benefits of AE practices",
+      "Challenge in promoting AE in the hegemony of conventional food circuits",
+      "Little market demand for AE produce; less developed AE value chain makes it a less evident business case",
+      "Dependent on and adversely affected by decrease of financial resources from abroad",
+      "Chronically underfunded for training of own staff and awareness-raising in target populations",
+      "Limited reach and visibility: mostly local and subnational NGOs, limiting national-level influence",
+      "Lack of network and trust to get buy-in for AE food systems transition",
+      "Community-based organizations can be overwhelmed by internal inequities and social injustices",
+      "Power dynamics in funding agendas when international NGOs are headquartered in the Global North"
+    ],
+    entry_points: {
+      self: [
+        "Visit and talk to value chain actors to gain first-hand experience on barriers and opportunities",
+        "Foster knowledge exchanges: mobilize farmers towards local knowledge exchanges",
+        "Visit lighthouse farms; set up AE demonstration farms",
+        "Use school gardens and living curriculum approaches to build AE competencies",
+        "Use TAPE to understand what producers are more or less agroecological and collect evidence",
+        "Invite different AE stakeholders to trainings",
+        "Co-develop and implement action agendas using horizontal social methodologies",
+        "Provide funding for AE initiatives and value chain actors",
+        "Raise awareness on benefits of consumption of AE products for consumers",
+        "Provide process support: reflect on institutional set-ups for greater efficiency and inclusivity",
+        "Foster producer-consumer relations"
+      ],
+      others: [
+        "Provide knowledge resources and business cases (Researchers/Governments)",
+        "Provide network — link to other value chain actors",
+        "Provide funding for AE activities"
+      ]
+    }
+  },
+
+  extension: {
+    title: "Extension agents",
+    badge: "Enabling environment",
+    badgeClass: "badge-ee",
+    description: `Public or private extension agents inform farmers on 'best practices' in crop and livestock production. Extension agents make the link between theoretical and practical knowledge. They play a key multiplier role in the AE transition, which entails a shift from input-intensive to knowledge-intensive production systems.`,
+    ideal_role: [
+      "Through regular on-farm, in-person visits and demonstrations to individuals and groups, provide diverse AE knowledge to producers <span class='ae-tag'>co-creation of knowledge</span>",
+      "Listen to producers' knowledge and observations, creating a two-way knowledge exchange <span class='ae-tag'>responsible governance</span> <span class='ae-tag'>human and social values</span>"
+    ],
+    challenges: [
+      "Lack of knowledge on environmental and social benefits and exact costs of AE practices; often trained in Green Revolution precepts",
+      "AE often not explicitly part of extension curriculum",
+      "Knowledge intensity of AE practices can be challenging",
+      "Chronically underfunded public extension: few field visits, large farmer-to-agent ratios (sometimes 1:1000)",
+      "High administrative burden leaving less time for complex systems advice",
+      "Top-down prescriptive approach still dominant; time constraints limit farmer-centric advising",
+      "Contradictory agendas — hesitant to promote practices previously discouraged",
+      "Commercialization of extension services creates tension between public and commercial services"
+    ],
+    entry_points: {
+      self: [
+        "Provide evidence supporting farmers in informed decision-making and reducing risk aversion",
+        "Adopt farmer-centric learning, communication and planning approaches — placing farmers' knowledge at the center",
+        "Be responsive to farmers' indigenous knowledge; allow farmers to be experimenters not passive recipients",
+        "Link to lighthouse farmers to exemplify successful AE practices",
+        "Engage in evidence-based digital extension to reach more farmers",
+        "Promote awareness on added values of AE production",
+        "Build trust-based relationships with farming communities"
+      ],
+      others: [
+        "Hands-on trainings for extension agents (Researchers/Governments/NGOs)",
+        "AE into extension curriculum (Researchers/Governments)",
+        "Engage extension agents in farmer-to-farmer exchanges (Researchers/Governments)",
+        "Fund extension work to alleviate resource constraints"
+      ]
+    }
+  },
+
+  teachers: {
+    title: "Teachers",
+    badge: "Enabling environment",
+    badgeClass: "badge-ee",
+    description: `School or university teachers provide an overview of agricultural frameworks and practices (including impacts and trade-offs) to their students. They sit at the interface of knowledge generation and knowledge sharing for the next generation.`,
+    ideal_role: [
+      "Communicate AE elements and practices to students; listen to and facilitate student exchanges <span class='ae-tag'>co-creation of knowledge</span>",
+      "Offer hands-on research trials, connect school gardens to canteens and consumers <span class='ae-tag'>human and social values</span>",
+      "As part of a food systems curriculum, teach best practices and costs/benefits of AE with location-specific examples <span class='ae-tag'>responsible governance</span>"
+    ],
+    challenges: [
+      "Lack of knowledge on environmental and social benefits of AE practices, and lack of practical examples",
+      "The formal concept of AE may not fit well with daily personal and professional realities",
+      "Language barriers; not embedded in local realities when commuting from urban to rural areas",
+      "Lack of student incentives to engage: partnerships with large agribusiness multinationals attract students",
+      "Teaching specialization: graduate programs taught by subject specialists rather than interdisciplinary approaches",
+      "Disagreement on teaching contents: differences in jargon, cultural norms and ideologies complicate curriculum development"
+    ],
+    entry_points: {
+      self: [
+        "Share AE knowledge and evidence with students",
+        "Use school gardens to raise awareness and build practical competencies in agroecology",
+        "Develop a 'living curriculum': active and experiential learning programmes with farm excursions and hands-on activities",
+        "Transform from teacher into co-learner",
+        "Bring practitioners and activists into the classroom as knowledge resources",
+        "Open classes to a broader audience — teachers as AE knowledge multipliers in society",
+        "Seek alliances with public bodies for political and institutional mediation",
+        "Encourage procurement of school meals according to AE criteria",
+        "Suggest internships and collaborations with sustainability actors"
+      ],
+      others: [
+        "Provide knowledge resources on AE for teachers (Researchers/NGOs)",
+        "Collaborate with teachers to bring real-life experiences into the classroom (Value chain actors)",
+        "Structural and financial support for curriculum development (Government)"
+      ]
+    }
+  },
+
+  researchers: {
+    title: "Researchers",
+    badge: "Enabling environment",
+    badgeClass: "badge-ee",
+    description: `National or international scientists who execute or shape agricultural research agendas to expand and communicate evidence on the benefits or challenges of production frameworks such as agroecology. Researchers answer questions of governments, farmers and other stakeholders depending on specialization and available funding.`,
+    ideal_role: [
+      "Expand and communicate scientific evidence across disciplines on costs, benefits and success factors of AE <span class='ae-tag'>co-creation of knowledge</span>",
+      "Lead or accompany knowledge co-creation; listen to societal demands for evidence from all value chain actors <span class='ae-tag'>synergies</span>",
+      "Translate complex findings into actionable recommendations for joint progress in the AE transition <span class='ae-tag'>good governance</span> <span class='ae-tag'>diversity</span>"
+    ],
+    challenges: [
+      "Lack of interdisciplinary experience to incorporate perspectives of farmers and indigenous people",
+      "Fragmented research: missing integration of individual topics into one actionable knowledge pool",
+      "Working in isolation; AE researchers do not consistently collaborate despite aligned vision",
+      "Conceptual disagreements even when collaborating — different definitions of AE",
+      "Limited funding for AE research in many regions",
+      "Narrow stakeholder focus: research often neglects value chain actors beyond farmers and policy makers",
+      "Research remains self-reflexive rather than action-oriented",
+      "Strong mainstream agricultural narratives require independent, critical reflection which may not be popular",
+      "Deeply rooted resistance to change within agricultural research institutions",
+      "Colonial mindset: Western science privileged over experiential, indigenous and artisanal knowledge",
+      "Scattered and inhomogeneous datasets on AE across sites"
+    ],
+    entry_points: {
+      self: [
+        "Engage in transdisciplinary conversations: work across disciplinary languages to address social, ecological, cultural and economic barriers",
+        "Create transdisciplinary, multi-actor partnerships and collective projects",
+        "Collaborative and equitable knowledge development: listen and empathize, mutual respect, trust and relationship building",
+        "Employ engaged listening and generative — not extractive — approaches",
+        "Support farmer-led experimentation",
+        "Set clear and transparent standards to measure AE performance (e.g. TAPE)",
+        "Raise awareness of evidence-based AE success cases",
+        "Support farmers and policy makers to identify AE strengths and weaknesses",
+        "Engage in science-policy dialogue to shape AE-enabling governance",
+        "Link to policy makers for endorsement and support for AE research and education",
+        "Raise funds for further AE research",
+        "Talk to financial institutions to raise awareness on the profitability of AE production",
+        "Policy briefs for policy makers",
+        "Offer AE experiences through serious games to policy makers"
+      ],
+      others: [
+        "Fund research and science communication (Government)",
+        "Ask questions and shape the research agenda (all stakeholders welcome)",
+        "Collaborate with researchers through citizen science projects or living labs",
+        "Take up research findings into policy action (Policy makers)"
+      ]
+    }
+  },
+
+  financial: {
+    title: "Financial staff",
+    badge: "Enabling environment",
+    badgeClass: "badge-ee",
+    description: `Staff at financial institutions (rural banks, microfinance institutions, national banks) decide on the credit-worthiness of farmers and other entrepreneurs and their investments. They provide financial services and assess investment proposals of input providers, farmers, processors, retailers and NGOs.`,
+    ideal_role: [
+      "Provide financial services (savings accounts, credit lines, investment portfolios, insurances) to AE stakeholders <span class='ae-tag'>resilience</span> <span class='ae-tag'>circular economy</span>",
+      "Assess investment proposals with an understanding of AE performance and potential <span class='ae-tag'>co-creation of knowledge</span>",
+      "Advertise services to potential customers and listen to feedback on their economic planning needs for AE activities"
+    ],
+    challenges: [
+      "Lack of knowledge on environmental and social benefits of AE practices",
+      "Lack of return-on-investment calculations for AE versus conventional farming business models",
+      "Diversity and complexity of AE investments: individual case-by-case evaluation is time and cost intensive",
+      "Preference for large-scale simple agri-businesses over diverse or complex small-scale ones",
+      "Credit schemes that require collateral and fixed repayments, independent of harvesting times",
+      "Familiarity with financing conventional inputs rather than supporting local materials",
+      "Perception of high risk: long conversion period may reduce yields and lower financial returns initially"
+    ],
+    entry_points: {
+      self: [
+        "Finance AE projects and investments",
+        "Use TAPE to understand what producers are more or less agroecological; set minimum AE criteria for customers",
+        "Showcase environmental and social engagement through AE funding",
+        "Financial products to de-risk AE input lines"
+      ],
+      others: [
+        "Trainings tailored to financial staff with concrete examples of profitable AE businesses (Researchers/NGOs)",
+        "Communicate demand for AE investment to financial institutions (Farmers/Processors/NGOs)"
+      ]
+    }
+  }
+
+};
+
+// ── NAVIGATION ──
+let currentStakeholder = null;
+
+function openDetail(key) {
+  currentStakeholder = key;
+  const s = data[key];
+  document.getElementById('detail-title').textContent = s.title;
+  const badge = document.getElementById('detail-badge');
+  badge.textContent = s.badge;
+  badge.className = 'detail-badge ' + s.badgeClass;
+
+  // Fill panels
+  document.getElementById('panel-description').innerHTML = buildDescription(s);
+  document.getElementById('panel-ideal_role').innerHTML = buildIdealRole(s);
+  document.getElementById('panel-challenges').innerHTML = buildChallenges(s, key);
+  document.getElementById('panel-entry_points').innerHTML = buildEntryPoints(s, key);
+
+  // Reset tabs
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn')[0].classList.add('active');
+  document.getElementById('panel-description').classList.add('active');
+
+  document.getElementById('landing').style.display = 'none';
+  document.getElementById('detail').style.display = 'flex';
+  window.scrollTo(0, 0);
+}
+
+function goBack() {
+  document.getElementById('detail').style.display = 'none';
+  document.getElementById('landing').style.display = 'flex';
+}
+
+function showTab(tabId) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById('panel-' + tabId).classList.add('active');
+}
+
+// ── CONTENT BUILDERS ──
+function buildDescription(s) {
+  return `<div class="content-card">
+    <h3>About this stakeholder group</h3>
+    <p>${s.description}</p>
+  </div>`;
+}
+
+function buildIdealRole(s) {
+  const items = s.ideal_role.map(i => `<li>${i}</li>`).join('');
+  return `<div class="content-card">
+    <h3>Ideal role in the AE transition</h3>
+    <ul>${items}</ul>
+  </div>`;
+}
+
+function buildChallenges(s, key) {
+  const items = s.challenges.map(i => `<li>${i}</li>`).join('');
+  const formUrl = SURVEY_FORM;
+  return `<div class="content-card">
+    <h3>Key challenges</h3>
+    <ul>${items}</ul>
+  </div>
+  <div class="submit-card">
+    <p>🙋 <strong>Do you recognise these challenges?</strong><br>Have you faced other barriers not listed here? Share your experience — your input will help refine this analysis and support others in the same situation.</p>
+    <a class="submit-btn" href="${formUrl}" target="_blank">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+      Share a challenge you face
+    </a>
+  </div>`;
+}
+
+function buildEntryPoints(s, key) {
+  const selfItems = s.entry_points.self.map(i => `<li>${i}</li>`).join('');
+  const otherItems = s.entry_points.others.map(i => `<li>${i}</li>`).join('');
+  const formUrl = SURVEY_FORM;
+  return `<div class="content-card">
+    <h3>What you can do</h3>
+    <ul>${selfItems}</ul>
+  </div>
+  <div class="content-card">
+    <h3>How others can support you</h3>
+    <ul>${otherItems}</ul>
+  </div>
+  <div class="submit-card">
+    <p>💡 <strong>Have an entry point to add?</strong><br>Have you tried something that worked, or have an idea not listed here? Share it — your experience can inspire others in the same stakeholder group.</p>
+    <a class="submit-btn" href="${formUrl}" target="_blank">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+      Share an entry point you've tried
+    </a>
+  </div>`;
+}
+</script>
+</body>
+</html>
